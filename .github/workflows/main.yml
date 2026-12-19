@@ -32,17 +32,20 @@ jobs:
           if [ -f "proj.android/gradlew" ]; then
             sed -i 's/\r$//' proj.android/gradlew
             chmod +x proj.android/gradlew
-          else
-            echo "::warning::proj.android/gradlew not found!"
           fi
 
       - name: Set AX_ROOT
         run: echo "AX_ROOT=$PWD/axmol" >> "$GITHUB_ENV"
 
+      - name: Run Axmol setup.ps1
+        shell: pwsh
+        run: |
+          ./axmol/setup.ps1
+
       - name: Build Android APK (Debug)
         shell: pwsh
         run: |
-          ./axmol/1k/1kiss.ps1 -p android -a arm64 -t build -xc "-DCMAKE_BUILD_TYPE=Debug"
+          ./axmol/1k/1kiss.ps1 -p android -a arm64 -xc "-DCMAKE_BUILD_TYPE=Debug"
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
@@ -71,10 +74,15 @@ jobs:
         run: |
           "AX_ROOT=$($PWD.Path)\axmol" >> $env:GITHUB_ENV
 
+      - name: Run Axmol setup.ps1
+        shell: pwsh
+        run: |
+          ./axmol/setup.ps1
+
       - name: Build Windows (Debug)
         shell: pwsh
         run: |
-          ./axmol/1k/1kiss.ps1 -p win32 -a x64 -t build -xc "-DCMAKE_BUILD_TYPE=Debug"
+          ./axmol/1k/1kiss.ps1 -p win32 -a x64 -xc "-DCMAKE_BUILD_TYPE=Debug" -xb "--config Debug"
 
       - name: Upload Windows Build
         uses: actions/upload-artifact@v4
@@ -82,5 +90,5 @@ jobs:
           name: acode-mini-windows
           if-no-files-found: error
           path: |
-            build/bin/**/Debug/**
+            build*/bin/**/Debug/**
             !axmol/**
