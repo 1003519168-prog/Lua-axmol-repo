@@ -1,4 +1,15 @@
-build-android:
+name: Build Axmol (Android & Windows)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
     name: Build Android APK (Debug)
     runs-on: ubuntu-latest
 
@@ -28,7 +39,7 @@ build-android:
             echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
             echo "Using NDK at: $NDK_PATH"
           else
-            echo "::warning::No preinstalled NDK found, installing r27c..."
+            echo "::warning::No preinstalled NDK found, installing 27.2.12479018..."
             sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
             echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
             echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
@@ -53,7 +64,13 @@ build-android:
       - name: Build Android APK (Debug)
         shell: pwsh
         run: |
-          ./axmol/1k/1kiss.ps1 -p android -a arm64 -xc "-DCMAKE_BUILD_TYPE=Debug" -xb "--config Debug"
+          ./axmol/1k/1kiss.ps1 -p android -a arm64 -xc "-DCMAKE_BUILD_TYPE=Debug" -xb "--config Debug" 2>&1 | Tee-Object -FilePath android.log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            Write-Host "==== ANDROID ERROR SUMMARY ===="
+            Select-String -Path android.log -Pattern "CMake Error|ERROR:|FAILURE:|Could not|not found|No such file|NDK|SDK" | Select-Object -Last 40
+            exit $code
+          }
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
@@ -63,4 +80,41 @@ build-android:
           path: |
             proj.android/app/build/outputs/apk/**/*.apk
             build*/**/*.apk
+            !axmol/**
+
+  build-windows:
+    name: Build Windows EXE (Debug)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Clone Axmol engine
+        run: |
+          git clone --depth 1 https://github.com/axmolengine/axmol.git axmol
+
+      - name: Set AX_ROOT
+        shell: pwsh
+        run: |
+          "AX_ROOT=$($PWD.Path)\axmol" >> $env:GITHUB_ENV
+
+      - name: Run Axmol setup.ps1
+        shell: pwsh
+        working-directory: axmol
+        run: |
+          ./setup.ps1 -p win32
+
+      - name: Build Windows (Debug)
+        shell: pwsh
+        run: |
+          ./axmol/1k/1kiss.ps1 -p win32 -a x64 -xc "-DCMAKE_BUILD_TYPE=Debug" -xb "--config Debug"
+
+      - name: Upload Windows Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: acode-mini-windows
+          if-no-files-found: error
+          path: |
+            build*/bin/**/Debug/**
             !axmol/**
