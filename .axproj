@@ -1,0 +1,4 @@
+project_type=lua
+package_name=com.mygame.app
+engine_version=3.0.0-00072d1
+
