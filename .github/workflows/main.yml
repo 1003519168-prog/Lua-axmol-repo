@@ -30,9 +30,9 @@ jobs:
             proj.android/app/.cxx
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: axmol-android-arm64-debug-v3-${{ hashFiles('CMakeLists.txt', 'proj.android/app/build.gradle') }}
+          key: axmol-android-arm64-debug-v5-${{ hashFiles('CMakeLists.txt', 'proj.android/app/build.gradle') }}
           restore-keys: |
-            axmol-android-arm64-debug-v3-
+            axmol-android-arm64-debug-v5-
 
       - name: Clone Axmol engine (if not cached)
         run: |
@@ -77,33 +77,13 @@ jobs:
         run: |
           ./setup.ps1 -p android
 
-      - name: Configure single axslc variable for CMake & Gradle
+      - name: Build Android APK with 1kiss.ps1 (compiles shaders + APK)
+        shell: pwsh
         run: |
-          ROOT_DIR="$PWD"
-          AXSLC_DIR="$ROOT_DIR/proj.android/app/build/runtime/axslc"
-          mkdir -p "$AXSLC_DIR"
-
-          # Prevent AXBuildSet.cmake from overriding AXSLCC_OUT_DIR
-          sed -i "s|/build/runtime/axslc|$AXSLC_DIR|g" axmol/cmake/Modules/AXBuildSet.cmake
-
-          # Define AXSLC_OUT_DIR once in gradle.properties and pass it to CMake
-          mkdir -p proj.android
-          cat <<EOF >> proj.android/gradle.properties
-          PROP_BUILD_TYPE=cmake
-          PROP_APP_ABI=arm64-v8a
-          AXSLC_OUT_DIR=$AXSLC_DIR
-          cmakeArguments=-DAX_ROOT=$ROOT_DIR/axmol -DAXSLCC_OUT_DIR=$AXSLC_DIR -DAX_ENABLE_EXT_EFFEKSEER=OFF -DAX_ENABLE_EXT_SPINE=OFF -DAX_ENABLE_EXT_FAIRYGUI=OFF -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--threads=1
-          EOF
-
-      - name: Build Android APK with Gradle (Debug)
-        run: |
-          cd proj.android
-          ./gradlew assembleDebug --no-daemon -PPROP_APP_ABI=arm64-v8a || {
-            echo "=== Searching for axslc folder / shader outputs ==="
-            find .. -maxdepth 6 \( -name "axslc" -o -name "*.sc" -o -name "*.bin" \) 2>/dev/null | head -n 40
-            exit 1
-          }
-          find . -name "*.apk"
+          ./axmol/1k/1kiss.ps1 -p android -a arm64 `
+            -xc "-DAX_ENABLE_EXT_EFFEKSEER=OFF","-DAX_ENABLE_EXT_SPINE=OFF","-DAX_ENABLE_EXT_FAIRYGUI=OFF","-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--threads=1" `
+            -xb "-PPROP_APP_ABI=arm64-v8a"
+          Get-ChildItem -Path "proj.android" -Recurse -Filter "*.apk" | Select-Object FullName
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
