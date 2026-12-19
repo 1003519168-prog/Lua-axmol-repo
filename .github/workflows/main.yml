@@ -30,9 +30,9 @@ jobs:
             proj.android/app/.cxx
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: axmol-android-arm64-debug-${{ hashFiles('CMakeLists.txt', 'proj.android/app/build.gradle') }}
+          key: axmol-android-arm64-debug-v2-${{ hashFiles('CMakeLists.txt', 'proj.android/app/build.gradle') }}
           restore-keys: |
-            axmol-android-arm64-debug-
+            axmol-android-arm64-debug-v2-
 
       - name: Clone Axmol engine (if not cached)
         run: |
@@ -85,6 +85,7 @@ jobs:
 
           # Prevent AXBuildSet.cmake from overriding AXSLCC_OUT_DIR to /build/runtime/axslc
           sed -i "s|/build/runtime/axslc|$AXSLC_DIR|g" axmol/cmake/Modules/AXBuildSet.cmake
+          grep -n "AXSLCC_OUT_DIR" axmol/cmake/Modules/AXBuildSet.cmake || true
 
           # Pass CMake flags directly to Gradle so it only builds ONCE
           mkdir -p proj.android
