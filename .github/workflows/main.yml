@@ -11,19 +11,25 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Get my repo
+        uses: actions/checkout@v4
 
-      - name: Get Axmol
+      - name: Get Axmol engine
         uses: actions/checkout@v4
         with:
           repository: axmolengine/axmol
           path: axmol
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
+
+      - name: Set AX_ROOT for the whole job
+        shell: pwsh
+        run: |
+          echo "AX_ROOT=$PWD/axmol" >> $env:GITHUB_ENV
 
       - name: Setup Axmol
         shell: pwsh
@@ -35,14 +41,15 @@ jobs:
         shell: pwsh
         run: |
           if (!(Test-Path "Content")) {
-            ./axmol/tools/cmdline/axmol new -p com.mygame.app -d . -l lua MyGame
-            Copy-Item -Path "MyGame/*" -Destination "." -Recurse -Force
-            Remove-Item -Path "MyGame" -Recurse -Force
+            ./axmol/tools/cmdline/axmol.ps1 new -p com.mygame.app -d temp_proj -l lua MyGame
+            Copy-Item -Path "temp_proj/MyGame/*" -Destination "." -Recurse -Force
+            Remove-Item -Path "temp_proj" -Recurse -Force
           }
 
       - name: Build Android APK
         shell: pwsh
-        run: ./axmol/tools/cmdline/axmol -p android -a arm64 -c
+        run: |
+          ./axmol/tools/cmdline/axmol.ps1 build -p android -a arm64 -c
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -56,13 +63,19 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Get my repo
+        uses: actions/checkout@v4
 
-      - name: Get Axmol
+      - name: Get Axmol engine
         uses: actions/checkout@v4
         with:
           repository: axmolengine/axmol
           path: axmol
+
+      - name: Set AX_ROOT for the whole job
+        shell: pwsh
+        run: |
+          echo "AX_ROOT=$PWD\axmol" >> $env:GITHUB_ENV
 
       - name: Setup Axmol
         shell: pwsh
@@ -74,17 +87,20 @@ jobs:
         shell: pwsh
         run: |
           if (!(Test-Path "Content")) {
-            ./axmol/tools/cmdline/axmol.ps1 new -p com.mygame.app -d . -l lua MyGame
-            Copy-Item -Path "MyGame/*" -Destination "." -Recurse -Force
-            Remove-Item -Path "MyGame" -Recurse -Force
+            ./axmol/tools/cmdline/axmol.ps1 new -p com.mygame.app -d temp_proj -l lua MyGame
+            Copy-Item -Path "temp_proj/MyGame/*" -Destination "." -Recurse -Force
+            Remove-Item -Path "temp_proj" -Recurse -Force
           }
 
       - name: Build Windows App
         shell: pwsh
-        run: ./axmol/tools/cmdline/axmol.ps1 build -p win32 -a x64 -c
+        run: |
+          ./axmol/tools/cmdline/axmol.ps1 build -p win32 -a x64 -c
 
       - name: Upload Windows EXE
         uses: actions/upload-artifact@v4
         with:
           name: Windows-EXE
-          path: build/bin/Release/
+          path: |
+            build/bin/
+            !build/bin/**/*.pdb
