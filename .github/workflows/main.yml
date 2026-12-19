@@ -1,15 +1,4 @@
-name: Build Axmol (Android & Windows)
-
-on:
-  push:
-    branches: [ main, master ]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-jobs:
-  build-android:
+build-android:
     name: Build Android APK (Debug)
     runs-on: ubuntu-latest
 
@@ -27,6 +16,24 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Set up Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Export Android SDK/NDK env
+        run: |
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          NDK_PATH=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$NDK_PATH" ]; then
+            echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
+            echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
+            echo "Using NDK at: $NDK_PATH"
+          else
+            echo "::warning::No preinstalled NDK found, installing r27c..."
+            sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+            echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+            echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          fi
+
       - name: Fix gradlew permissions and line endings
         run: |
           if [ -f "proj.android/gradlew" ]; then
@@ -39,13 +46,14 @@ jobs:
 
       - name: Run Axmol setup.ps1
         shell: pwsh
+        working-directory: axmol
         run: |
-          ./axmol/setup.ps1
+          ./setup.ps1 -p android
 
       - name: Build Android APK (Debug)
         shell: pwsh
         run: |
-          ./axmol/1k/1kiss.ps1 -p android -a arm64 -xc "-DCMAKE_BUILD_TYPE=Debug"
+          ./axmol/1k/1kiss.ps1 -p android -a arm64 -xc "-DCMAKE_BUILD_TYPE=Debug" -xb "--config Debug"
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
@@ -54,41 +62,5 @@ jobs:
           if-no-files-found: error
           path: |
             proj.android/app/build/outputs/apk/**/*.apk
-            build/**/*.apk
-            !axmol/**
-
-  build-windows:
-    name: Build Windows EXE (Debug)
-    runs-on: windows-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Clone Axmol engine
-        run: |
-          git clone --depth 1 https://github.com/axmolengine/axmol.git axmol
-
-      - name: Set AX_ROOT
-        shell: pwsh
-        run: |
-          "AX_ROOT=$($PWD.Path)\axmol" >> $env:GITHUB_ENV
-
-      - name: Run Axmol setup.ps1
-        shell: pwsh
-        run: |
-          ./axmol/setup.ps1
-
-      - name: Build Windows (Debug)
-        shell: pwsh
-        run: |
-          ./axmol/1k/1kiss.ps1 -p win32 -a x64 -xc "-DCMAKE_BUILD_TYPE=Debug" -xb "--config Debug"
-
-      - name: Upload Windows Build
-        uses: actions/upload-artifact@v4
-        with:
-          name: acode-mini-windows
-          if-no-files-found: error
-          path: |
-            build*/bin/**/Debug/**
+            build*/**/*.apk
             !axmol/**
