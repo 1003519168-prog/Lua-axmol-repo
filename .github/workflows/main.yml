@@ -30,9 +30,9 @@ jobs:
             proj.android/app/.cxx
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: axmol-android-arm64-debug-v6-${{ hashFiles('CMakeLists.txt', 'proj.android/app/build.gradle') }}
+          key: axmol-android-arm64-debug-v7-${{ hashFiles('CMakeLists.txt', 'proj.android/app/build.gradle') }}
           restore-keys: |
-            axmol-android-arm64-debug-v6-
+            axmol-android-arm64-debug-v7-
 
       - name: Clone Axmol engine (if not cached)
         run: |
@@ -77,12 +77,21 @@ jobs:
         run: |
           ./setup.ps1 -p android
 
+      - name: Patch /build/runtime/axslc in Axmol CMake modules
+        run: |
+          AXSLC_DIR="$PWD/proj.android/app/build/runtime/axslc"
+          mkdir -p "$AXSLC_DIR/custom"
+
+          # Fix both AXBuildSet.cmake and AXSLCC.cmake so nothing writes to /build/runtime/axslc
+          sed -i "s|/build/runtime/axslc|$AXSLC_DIR|g" axmol/cmake/Modules/AXBuildSet.cmake axmol/cmake/Modules/AXSLCC.cmake
+
+          # Verify no stray /build/runtime/axslc references remain in AXSLCC.cmake
+          grep -n "axslc" axmol/cmake/Modules/AXSLCC.cmake | head -n 20 || true
+
       - name: Compile shaders & native libs with 1kiss.ps1
         shell: pwsh
         run: |
           $axslcDir = "$($PWD.Path)/proj.android/app/build/runtime/axslc"
-          New-Item -ItemType Directory -Force -Path $axslcDir | Out-Null
-
           ./axmol/1k/1kiss.ps1 -p android -a arm64 `
             -xc "-DAXSLCC_OUT_DIR=$axslcDir","-DAX_ENABLE_EXT_EFFEKSEER=OFF","-DAX_ENABLE_EXT_SPINE=OFF","-DAX_ENABLE_EXT_FAIRYGUI=OFF","-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--threads=1"
 
