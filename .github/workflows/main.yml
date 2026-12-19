@@ -8,10 +8,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-android:
     name: Build Android APK (Debug)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -75,13 +80,13 @@ jobs:
       - name: Patch AXSLCC_OUT_DIR and configure Gradle CMake args
         run: |
           ROOT_DIR="$PWD"
-          AXSLC_DIR="$ROOT_DIR/proj.android/app/.cxx/axslc"
+          AXSLC_DIR="$ROOT_DIR/proj.android/app/build/runtime/axslc"
           mkdir -p "$AXSLC_DIR"
 
           # Prevent AXBuildSet.cmake from overriding AXSLCC_OUT_DIR to /build/runtime/axslc
           sed -i "s|/build/runtime/axslc|$AXSLC_DIR|g" axmol/cmake/Modules/AXBuildSet.cmake
 
-          # Pass CMake flags directly to Gradle so it only builds ONCE (no duplicate 1kiss.ps1 + Gradle build)
+          # Pass CMake flags directly to Gradle so it only builds ONCE
           mkdir -p proj.android
           cat <<EOF >> proj.android/gradle.properties
           PROP_BUILD_TYPE=cmake
@@ -107,6 +112,7 @@ jobs:
   build-windows:
     name: Build Windows EXE (Debug)
     runs-on: windows-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -154,4 +160,6 @@ jobs:
           if-no-files-found: error
           path: |
             build*/bin/**/Debug/**
+            !build*/bin/**/Debug/axslc
+            !build*/bin/**/Debug/axslc/**
             !axmol/**
