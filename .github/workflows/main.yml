@@ -92,6 +92,12 @@ jobs:
             exit $code
           }
 
+      - name: Build Android APK with Gradle
+        run: |
+          cd proj.android
+          ./gradlew assembleDebug --no-daemon
+          find . -name "*.apk"
+
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
