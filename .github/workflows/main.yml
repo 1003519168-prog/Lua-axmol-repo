@@ -81,9 +81,16 @@ jobs:
           # Prevent AXBuildSet.cmake from overriding AXSLCC_OUT_DIR to /build/runtime/axslc
           (Get-Content axmol/cmake/Modules/AXBuildSet.cmake) -replace '/build/runtime/axslc', $axslcDir | Set-Content axmol/cmake/Modules/AXBuildSet.cmake
 
-          ./axmol/1k/1kiss.ps1 -p android -a arm64 `
-            -xc "-DCMAKE_BUILD_TYPE=Debug","-DAX_ROOT=$root/axmol","-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$buildDir/runtime","-DAXSLCC_OUT_DIR=$axslcDir","-DAX_ENABLE_EXT_EFFEKSEER=OFF","-DAX_ENABLE_EXT_SPINE=OFF" `
+          # Disable FairyGUI alongside Spine to avoid undefined spine::SkeletonAnimation linker errors
+          ./axmol/1k/1kiss.ps1 -p android -a arm64 -j 2 `
+            -xc "-DCMAKE_BUILD_TYPE=Debug","-DAX_ROOT=$root/axmol","-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$buildDir/runtime","-DAXSLCC_OUT_DIR=$axslcDir","-DAX_ENABLE_EXT_EFFEKSEER=OFF","-DAX_ENABLE_EXT_SPINE=OFF","-DAX_ENABLE_EXT_FAIRYGUI=OFF","-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--threads=1" `
             -xb "--config Debug"
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            Write-Host "Build exited with code: $code"
+            dmesg -T 2>$null | tail -n 20
+            exit $code
+          }
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
@@ -135,7 +142,7 @@ jobs:
         shell: pwsh
         run: |
           ./axmol/1k/1kiss.ps1 -p win32 -a x64 `
-            -xc "-DCMAKE_BUILD_TYPE=Debug","-DAX_ENABLE_EXT_EFFEKSEER=OFF","-DAX_ENABLE_EXT_SPINE=OFF" `
+            -xc "-DCMAKE_BUILD_TYPE=Debug","-DAX_ENABLE_EXT_EFFEKSEER=OFF","-DAX_ENABLE_EXT_SPINE=OFF","-DAX_ENABLE_EXT_FAIRYGUI=OFF" `
             -xb "--config Debug"
 
       - name: Upload Windows Build
