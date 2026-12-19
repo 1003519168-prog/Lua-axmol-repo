@@ -17,9 +17,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Clone Axmol engine
+      - name: Cache Axmol engine & Android build
+        uses: actions/cache@v4
+        with:
+          path: |
+            axmol
+            build_android_arm64
+          key: axmol-android-arm64-debug-${{ hashFiles('CMakeLists.txt', 'proj.android/app/build.gradle') }}
+          restore-keys: |
+            axmol-android-arm64-debug-
+
+      - name: Clone Axmol engine (if not cached)
         run: |
-          git clone --depth 1 https://github.com/axmolengine/axmol.git axmol
+          if [ ! -d "axmol/.git" ]; then
+            git clone --depth 1 https://github.com/axmolengine/axmol.git axmol
+          fi
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -61,7 +73,12 @@ jobs:
       - name: Build Android APK (Debug)
         shell: pwsh
         run: |
-          ./axmol/1k/1kiss.ps1 -p android -a arm64 -xc "-DCMAKE_BUILD_TYPE=Debug" -xb "--config Debug" 2>&1 | Tee-Object -FilePath android.log
+          $root = $PWD.Path
+          $buildDir = "$root/build_android_arm64"
+          New-Item -ItemType Directory -Force -Path "$buildDir/runtime/axslc" | Out-Null
+          ./axmol/1k/1kiss.ps1 -p android -a arm64 `
+            -xc "-DCMAKE_BUILD_TYPE=Debug","-DAX_ROOT=$root/axmol","-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$buildDir/runtime","-DAX_ENABLE_EXT_EFFEKSEER=OFF","-DAX_ENABLE_EXT_SPINE=OFF" `
+            -xb "--config Debug" 2>&1 | Tee-Object -FilePath android.log
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             Write-Host "==== AXSLCC ERROR DETAILS ===="
@@ -87,9 +104,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Clone Axmol engine
+      - name: Cache Axmol engine & Windows build
+        uses: actions/cache@v4
+        with:
+          path: |
+            axmol
+            build
+          key: axmol-win32-x64-debug-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: |
+            axmol-win32-x64-debug-
+
+      - name: Clone Axmol engine (if not cached)
+        shell: pwsh
         run: |
-          git clone --depth 1 https://github.com/axmolengine/axmol.git axmol
+          if (-not (Test-Path "axmol/.git")) {
+            git clone --depth 1 https://github.com/axmolengine/axmol.git axmol
+          }
 
       - name: Set AX_ROOT
         shell: pwsh
@@ -105,7 +135,9 @@ jobs:
       - name: Build Windows (Debug)
         shell: pwsh
         run: |
-          ./axmol/1k/1kiss.ps1 -p win32 -a x64 -xc "-DCMAKE_BUILD_TYPE=Debug" -xb "--config Debug"
+          ./axmol/1k/1kiss.ps1 -p win32 -a x64 `
+            -xc "-DCMAKE_BUILD_TYPE=Debug","-DAX_ENABLE_EXT_EFFEKSEER=OFF","-DAX_ENABLE_EXT_SPINE=OFF" `
+            -xb "--config Debug"
 
       - name: Upload Windows Build
         uses: actions/upload-artifact@v4
