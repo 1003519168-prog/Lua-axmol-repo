@@ -17,12 +17,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Cache Axmol engine & Android build
+      - name: Cache Axmol engine & Android Gradle/CMake build
         uses: actions/cache@v4
         with:
           path: |
             axmol
-            build_android_arm64
+            proj.android/app/.cxx
+            ~/.gradle/caches
+            ~/.gradle/wrapper
           key: axmol-android-arm64-debug-${{ hashFiles('CMakeLists.txt', 'proj.android/app/build.gradle') }}
           restore-keys: |
             axmol-android-arm64-debug-
@@ -70,32 +72,27 @@ jobs:
         run: |
           ./setup.ps1 -p android
 
-      - name: Build Android APK (Debug)
-        shell: pwsh
+      - name: Patch AXSLCC_OUT_DIR and configure Gradle CMake args
         run: |
-          $root = $PWD.Path
-          $buildDir = "$root/build_android_arm64"
-          $axslcDir = "$buildDir/runtime/axslc"
-          New-Item -ItemType Directory -Force -Path $axslcDir | Out-Null
+          ROOT_DIR="$PWD"
+          AXSLC_DIR="$ROOT_DIR/proj.android/app/.cxx/axslc"
+          mkdir -p "$AXSLC_DIR"
 
           # Prevent AXBuildSet.cmake from overriding AXSLCC_OUT_DIR to /build/runtime/axslc
-          (Get-Content axmol/cmake/Modules/AXBuildSet.cmake) -replace '/build/runtime/axslc', $axslcDir | Set-Content axmol/cmake/Modules/AXBuildSet.cmake
+          sed -i "s|/build/runtime/axslc|$AXSLC_DIR|g" axmol/cmake/Modules/AXBuildSet.cmake
 
-          # Disable FairyGUI alongside Spine to avoid undefined spine::SkeletonAnimation linker errors
-          ./axmol/1k/1kiss.ps1 -p android -a arm64 -j 2 `
-            -xc "-DCMAKE_BUILD_TYPE=Debug","-DAX_ROOT=$root/axmol","-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$buildDir/runtime","-DAXSLCC_OUT_DIR=$axslcDir","-DAX_ENABLE_EXT_EFFEKSEER=OFF","-DAX_ENABLE_EXT_SPINE=OFF","-DAX_ENABLE_EXT_FAIRYGUI=OFF","-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--threads=1" `
-            -xb "--config Debug"
-          $code = $LASTEXITCODE
-          if ($code -ne 0) {
-            Write-Host "Build exited with code: $code"
-            dmesg -T 2>$null | tail -n 20
-            exit $code
-          }
+          # Pass CMake flags directly to Gradle so it only builds ONCE (no duplicate 1kiss.ps1 + Gradle build)
+          mkdir -p proj.android
+          cat <<EOF >> proj.android/gradle.properties
+          PROP_BUILD_TYPE=cmake
+          PROP_APP_ABI=arm64-v8a
+          cmakeArguments=-DAX_ROOT=$ROOT_DIR/axmol -DAXSLCC_OUT_DIR=$AXSLC_DIR -DAX_ENABLE_EXT_EFFEKSEER=OFF -DAX_ENABLE_EXT_SPINE=OFF -DAX_ENABLE_EXT_FAIRYGUI=OFF -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--threads=1
+          EOF
 
-      - name: Build Android APK with Gradle
+      - name: Build Android APK with Gradle (Debug)
         run: |
           cd proj.android
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon -PPROP_APP_ABI=arm64-v8a
           find . -name "*.apk"
 
       - name: Upload Android APK
@@ -105,7 +102,6 @@ jobs:
           if-no-files-found: error
           path: |
             proj.android/app/build/outputs/apk/**/*.apk
-            build*/**/*.apk
             !axmol/**
 
   build-windows:
