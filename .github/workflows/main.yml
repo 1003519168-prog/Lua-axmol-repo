@@ -153,18 +153,16 @@ jobs:
             -xc "-DCMAKE_BUILD_TYPE=Debug","-DAX_ENABLE_EXT_EFFEKSEER=OFF","-DAX_ENABLE_EXT_SPINE=OFF","-DAX_ENABLE_EXT_FAIRYGUI=OFF" `
             -xb "--config Debug"
 
-      - name: Remove axslc symlink before upload
+      - name: Stage Windows build without axslc symlink
         shell: pwsh
         run: |
-          Get-ChildItem -Path "build" -Recurse -Filter "axslc" -ErrorAction SilentlyContinue | ForEach-Object {
-            cmd /c rmdir "$($_.FullName)" 2>$null
-            if (Test-Path $_.FullName) { Remove-Item -Force -Recurse $_.FullName -ErrorAction SilentlyContinue }
-          }
+          New-Item -ItemType Directory -Force -Path "artifact_win" | Out-Null
+          robocopy "build\bin\CODELION\Debug" "artifact_win" /E /XD "axslc" /XJ /R:1 /W:1
+          if ($LASTEXITCODE -le 7) { exit 0 } else { exit $LASTEXITCODE }
 
       - name: Upload Windows Build
         uses: actions/upload-artifact@v4
         with:
           name: acode-mini-windows
           if-no-files-found: error
-          path: |
-            build/bin/CODELION/Debug/**
+          path: artifact_win/**
