@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-android:
-    name: Build Android APK
+    name: Build Android APK (Debug)
     runs-on: ubuntu-latest
 
     steps:
@@ -27,21 +27,22 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Make gradlew executable
+      - name: Fix gradlew permissions and line endings
         run: |
           if [ -f "proj.android/gradlew" ]; then
+            sed -i 's/\r$//' proj.android/gradlew
             chmod +x proj.android/gradlew
+          else
+            echo "::warning::proj.android/gradlew not found!"
           fi
 
       - name: Set AX_ROOT
-        shell: pwsh
-        run: |
-          "AX_ROOT=$PWD/axmol" >> $env:GITHUB_ENV
+        run: echo "AX_ROOT=$PWD/axmol" >> "$GITHUB_ENV"
 
-      - name: Build Android APK (Release)
+      - name: Build Android APK (Debug)
         shell: pwsh
         run: |
-          ./axmol/1k/1kiss.ps1 -p android -a arm64 -t build -c Release
+          ./axmol/1k/1kiss.ps1 -p android -a arm64 -t build -xc "-DCMAKE_BUILD_TYPE=Debug"
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
@@ -51,10 +52,10 @@ jobs:
           path: |
             proj.android/app/build/outputs/apk/**/*.apk
             build/**/*.apk
-            **/*.apk
+            !axmol/**
 
   build-windows:
-    name: Build Windows EXE
+    name: Build Windows EXE (Debug)
     runs-on: windows-latest
 
     steps:
@@ -68,12 +69,12 @@ jobs:
       - name: Set AX_ROOT
         shell: pwsh
         run: |
-          "AX_ROOT=$PWD\axmol" >> $env:GITHUB_ENV
+          "AX_ROOT=$($PWD.Path)\axmol" >> $env:GITHUB_ENV
 
-      - name: Build Windows (Release)
+      - name: Build Windows (Debug)
         shell: pwsh
         run: |
-          ./axmol/1k/1kiss.ps1 -p win32 -a x64 -t build -c Release
+          ./axmol/1k/1kiss.ps1 -p win32 -a x64 -t build -xc "-DCMAKE_BUILD_TYPE=Debug"
 
       - name: Upload Windows Build
         uses: actions/upload-artifact@v4
@@ -81,5 +82,5 @@ jobs:
           name: acode-mini-windows
           if-no-files-found: error
           path: |
-            build/bin/**/Release/**
-            build/bin/**/*.exe
+            build/bin/**/Debug/**
+            !axmol/**
