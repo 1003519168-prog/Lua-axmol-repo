@@ -64,8 +64,8 @@ jobs:
           ./axmol/1k/1kiss.ps1 -p android -a arm64 -xc "-DCMAKE_BUILD_TYPE=Debug" -xb "--config Debug" 2>&1 | Tee-Object -FilePath android.log
           $code = $LASTEXITCODE
           if ($code -ne 0) {
-            Write-Host "==== ANDROID ERROR SUMMARY ===="
-            Select-String -Path android.log -Pattern "CMake Error|ERROR:|FAILURE:|Could not|not found|No such file|NDK|SDK" | Select-Object -Last 40
+            Write-Host "==== AXSLCC ERROR DETAILS ===="
+            Get-Content android.log | Select-String -Pattern "AXSLCC.cmake:205" -Context 2,5 | Select-Object -First 3
             exit $code
           }
 
