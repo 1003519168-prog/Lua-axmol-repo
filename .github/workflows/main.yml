@@ -30,9 +30,9 @@ jobs:
             proj.android/app/.cxx
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: axmol-android-arm64-debug-v2-${{ hashFiles('CMakeLists.txt', 'proj.android/app/build.gradle') }}
+          key: axmol-android-arm64-debug-v3-${{ hashFiles('CMakeLists.txt', 'proj.android/app/build.gradle') }}
           restore-keys: |
-            axmol-android-arm64-debug-v2-
+            axmol-android-arm64-debug-v3-
 
       - name: Clone Axmol engine (if not cached)
         run: |
@@ -77,28 +77,32 @@ jobs:
         run: |
           ./setup.ps1 -p android
 
-      - name: Patch AXSLCC_OUT_DIR and configure Gradle CMake args
+      - name: Configure single axslc variable for CMake & Gradle
         run: |
           ROOT_DIR="$PWD"
           AXSLC_DIR="$ROOT_DIR/proj.android/app/build/runtime/axslc"
           mkdir -p "$AXSLC_DIR"
 
-          # Prevent AXBuildSet.cmake from overriding AXSLCC_OUT_DIR to /build/runtime/axslc
+          # Prevent AXBuildSet.cmake from overriding AXSLCC_OUT_DIR
           sed -i "s|/build/runtime/axslc|$AXSLC_DIR|g" axmol/cmake/Modules/AXBuildSet.cmake
-          grep -n "AXSLCC_OUT_DIR" axmol/cmake/Modules/AXBuildSet.cmake || true
 
-          # Pass CMake flags directly to Gradle so it only builds ONCE
+          # Define AXSLC_OUT_DIR once in gradle.properties and pass it to CMake
           mkdir -p proj.android
           cat <<EOF >> proj.android/gradle.properties
           PROP_BUILD_TYPE=cmake
           PROP_APP_ABI=arm64-v8a
+          AXSLC_OUT_DIR=$AXSLC_DIR
           cmakeArguments=-DAX_ROOT=$ROOT_DIR/axmol -DAXSLCC_OUT_DIR=$AXSLC_DIR -DAX_ENABLE_EXT_EFFEKSEER=OFF -DAX_ENABLE_EXT_SPINE=OFF -DAX_ENABLE_EXT_FAIRYGUI=OFF -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--threads=1
           EOF
 
       - name: Build Android APK with Gradle (Debug)
         run: |
           cd proj.android
-          ./gradlew assembleDebug --no-daemon -PPROP_APP_ABI=arm64-v8a
+          ./gradlew assembleDebug --no-daemon -PPROP_APP_ABI=arm64-v8a || {
+            echo "=== Searching for axslc folder / shader outputs ==="
+            find .. -maxdepth 6 \( -name "axslc" -o -name "*.sc" -o -name "*.bin" \) 2>/dev/null | head -n 40
+            exit 1
+          }
           find . -name "*.apk"
 
       - name: Upload Android APK
