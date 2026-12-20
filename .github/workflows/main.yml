@@ -95,10 +95,35 @@ jobs:
           ./axmol/1k/1kiss.ps1 -p android -a arm64 `
             -xc "-DAXSLCC_OUT_DIR=$axslcDir","-DAX_ENABLE_EXT_EFFEKSEER=OFF","-DAX_ENABLE_EXT_SPINE=OFF","-DAX_ENABLE_EXT_FAIRYGUI=OFF","-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--threads=1"
 
+      - name: Add Google Maven Central mirror to avoid HTTP 429
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat <<'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          allprojects {
+            buildscript {
+              repositories {
+                maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                google()
+                mavenCentral()
+              }
+            }
+            repositories {
+              maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+              google()
+              mavenCentral()
+            }
+          }
+          EOF
+
       - name: Package Android APK with Gradle (Debug)
         run: |
           cd proj.android
-          ./gradlew assembleDebug --no-daemon -PPROP_APP_ABI=arm64-v8a
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon -PPROP_APP_ABI=arm64-v8a && break
+            if [ "$i" -eq 3 ]; then exit 1; fi
+            echo "Gradle failed (attempt $i), retrying in 30s..."
+            sleep 30
+          done
           find . -name "*.apk"
 
       - name: Upload Android APK
