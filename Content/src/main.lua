@@ -26,7 +26,7 @@ local function main()
     scene:addChild(header)
 
     -- Editable filename box (type ANY extension: .lua, .py, .html, .json, .txt)
-    local fileNameInput = axui.TextField:create("filename.ext", "Courier", 22)
+    local fileNameInput = axui.TextField:create("filename.ext", "Arial", 22)
     fileNameInput:setString("main.lua")
     fileNameInput:setMaxLengthEnabled(true)
     fileNameInput:setMaxLength(40)
@@ -60,14 +60,13 @@ local function main()
     divider:setPosition(0, consoleHeight - 2)
     consoleBg:addChild(divider)
 
-    local consoleLabel = ax.Label:createWithSystemFont("Ready.", "Courier", 18)
+    local consoleLabel = ax.Label:createWithSystemFont("Ready.", "Arial", 18)
     consoleLabel:setAnchorPoint(ax.p(0, 1))
     consoleLabel:setPosition(padding, consoleHeight - padding)
     consoleLabel:setDimensions(winSize.width - (padding * 2), consoleHeight - (padding * 2))
     consoleLabel:setTextColor(ax.c4b(150, 220, 150, 255))
     consoleBg:addChild(consoleLabel)
 
-    -- Helper to update console text and color easily
     local function logConsole(text, isError)
         if isError then
             consoleLabel:setTextColor(ax.c4b(255, 110, 110, 255))
@@ -77,7 +76,6 @@ local function main()
         consoleLabel:setString(text)
     end
 
-    -- Helper to get the full path from whatever filename is in the top bar
     local function getCurrentPath()
         local name = fileNameInput:getString()
         if name == "" then name = "untitled.txt" end
@@ -96,8 +94,8 @@ local function main()
     -- 5. FILE PICKER OVERLAY (Lists existing files to open & edit)
     -- =========================================================================
     local pickerLayer = ax.LayerColor:create(ax.c4b(22, 22, 28, 245))
-    pickerLayer:setVisible(false) -- Hidden until user taps OPEN
-    scene:addChild(pickerLayer, 10) -- z-order 10 puts it on top of everything
+    pickerLayer:setVisible(false)
+    scene:addChild(pickerLayer, 10)
 
     local pickerTitle = ax.Label:createWithSystemFont("Select a file to edit:", "Arial", 26)
     pickerTitle:setAnchorPoint(ax.p(0, 0.5))
@@ -114,24 +112,19 @@ local function main()
     end)
     pickerLayer:addChild(closeBtn)
 
-    -- Scrollable list container for filenames
     local listView = axui.ListView:create()
     listView:setContentSize(ax.size(winSize.width - (padding * 2), winSize.height - 110))
     listView:setPosition(padding, padding)
     pickerLayer:addChild(listView)
 
-    -- Refreshes the list of files currently inside baseDir
     local function openFilePicker()
         listView:removeAllItems()
 
-        -- listFiles returns full paths of every file in the directory
-        local files = fileUtils:listFiles(baseDir)
+        local files = fileUtils:listFiles(baseDir) or {}
         local foundAny = false
 
         for _, fullPath in ipairs(files) do
-            -- Extract just the filename from the full path
             local shortName = fullPath:match("[^/\\]+$")
-            -- Skip directories (Axmol appends a trailing slash to folders)
             if shortName and fullPath:sub(-1) ~= "/" and fullPath:sub(-1) ~= "\\" then
                 foundAny = true
                 local btn = axui.Button:create()
@@ -163,7 +156,6 @@ local function main()
     -- =========================================================================
     -- 6. HEADER BUTTONS: OPEN | SAVE | RUN
     -- =========================================================================
-    -- OPEN button
     local openBtn = axui.Button:create()
     openBtn:setTitleText("OPEN")
     openBtn:setTitleFontSize(20)
@@ -172,7 +164,6 @@ local function main()
     openBtn:addClickEventListener(openFilePicker)
     header:addChild(openBtn)
 
-    -- SAVE / EXPORT button (saves with whatever extension is in fileNameInput)
     local saveBtn = axui.Button:create()
     saveBtn:setTitleText("SAVE")
     saveBtn:setTitleFontSize(20)
@@ -189,7 +180,6 @@ local function main()
     end)
     header:addChild(saveBtn)
 
-    -- RUN button (only executes .lua files)
     local runBtn = axui.Button:create()
     runBtn:setTitleText("RUN")
     runBtn:setTitleFontSize(20)
