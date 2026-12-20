@@ -1,32 +1,60 @@
 require "axmol.init"
 
+local function showErrorScreen(errMsg)
+    local director = ax.Director:getInstance()
+    local visSize  = director:getVisibleSize()
+    local origin   = director:getVisibleOrigin()
+    local scene    = ax.Scene:create()
+
+    local bg = ax.LayerColor:create(ax.c4b(80, 10, 10, 255), visSize.width, visSize.height)
+    bg:setPosition(origin.x, origin.y)
+    scene:addChild(bg)
+
+    local lbl = ax.Label:createWithSystemFont(tostring(errMsg), "sans-serif", 18)
+    lbl:setAnchorPoint(ax.p(0, 1))
+    lbl:setPosition(origin.x + 16, origin.y + visSize.height - 24)
+    lbl:setDimensions(visSize.width - 32, visSize.height - 48)
+    lbl:setTextColor(ax.c4b(255, 255, 255, 255))
+    scene:addChild(lbl)
+
+    if director:getRunningScene() then
+        director:replaceScene(scene)
+    else
+        director:runWithScene(scene)
+    end
+end
+
 local function main()
     -- =========================================================================
     -- 1. SETUP & LAYOUT MEASUREMENTS
     -- =========================================================================
     local director = ax.Director:getInstance()
-    local winSize  = director:getWinSize()
+    local visSize  = director:getVisibleSize()
+    local origin   = director:getVisibleOrigin()
     local scene    = ax.Scene:create()
 
     local fileUtils = ax.FileUtils:getInstance()
-    local baseDir   = fileUtils:getWritablePath() -- App's private writable folder
+    local baseDir   = fileUtils:getWritablePath()
 
     local headerHeight  = 80
     local consoleHeight = 170
     local padding       = 14
 
+    local uiFont   = "sans-serif"
+    local codeFont = "monospace"
+
     -- =========================================================================
     -- 2. BACKGROUND & TOP HEADER BAR
     -- =========================================================================
-    local bg = ax.LayerColor:create(ax.c4b(30, 30, 30, 255))
+    local bg = ax.LayerColor:create(ax.c4b(30, 30, 30, 255), visSize.width, visSize.height)
+    bg:setPosition(origin.x, origin.y)
     scene:addChild(bg)
 
-    local header = ax.LayerColor:create(ax.c4b(45, 45, 45, 255), winSize.width, headerHeight)
-    header:setPosition(0, winSize.height - headerHeight)
+    local header = ax.LayerColor:create(ax.c4b(45, 45, 45, 255), visSize.width, headerHeight)
+    header:setPosition(origin.x, origin.y + visSize.height - headerHeight)
     scene:addChild(header)
 
-    -- Editable filename box (type ANY extension: .lua, .py, .html, .json, .txt)
-    local fileNameInput = axui.TextField:create("filename.ext", "Arial", 22)
+    local fileNameInput = axui.TextField:create("filename.ext", uiFont, 22)
     fileNameInput:setString("main.lua")
     fileNameInput:setMaxLengthEnabled(true)
     fileNameInput:setMaxLength(40)
@@ -38,13 +66,16 @@ local function main()
     -- =========================================================================
     -- 3. MAIN CODE EDITOR
     -- =========================================================================
-    local editorHeight = winSize.height - headerHeight - consoleHeight - (padding * 2)
+    local editorWidth  = math.max(100, visSize.width - (padding * 2))
+    local editorHeight = math.max(100, visSize.height - headerHeight - consoleHeight - (padding * 2))
 
-    local editor = axui.TextField:create("Write or edit code here...", "Courier", 22)
+    local editor = axui.TextField:create("Write or edit code here...", codeFont, 20)
+    editor:ignoreContentAdaptWithSize(false)
     editor:setMaxLengthEnabled(false)
-    editor:setTextAreaSize(ax.size(winSize.width - (padding * 2), editorHeight))
+    editor:setTextAreaSize(ax.size(editorWidth, editorHeight))
+    editor:setContentSize(ax.size(editorWidth, editorHeight))
     editor:setAnchorPoint(ax.p(0, 1))
-    editor:setPosition(padding, winSize.height - headerHeight - padding)
+    editor:setPosition(origin.x + padding, origin.y + visSize.height - headerHeight - padding)
     editor:setTextColor(ax.c4b(220, 220, 170, 255))
     editor:setPlaceHolderColor(ax.c4b(110, 110, 110, 255))
     scene:addChild(editor)
@@ -52,18 +83,18 @@ local function main()
     -- =========================================================================
     -- 4. BOTTOM OUTPUT / STATUS CONSOLE
     -- =========================================================================
-    local consoleBg = ax.LayerColor:create(ax.c4b(20, 20, 20, 255), winSize.width, consoleHeight)
-    consoleBg:setPosition(0, 0)
+    local consoleBg = ax.LayerColor:create(ax.c4b(20, 20, 20, 255), visSize.width, consoleHeight)
+    consoleBg:setPosition(origin.x, origin.y)
     scene:addChild(consoleBg)
 
-    local divider = ax.LayerColor:create(ax.c4b(70, 70, 70, 255), winSize.width, 2)
+    local divider = ax.LayerColor:create(ax.c4b(70, 70, 70, 255), visSize.width, 2)
     divider:setPosition(0, consoleHeight - 2)
     consoleBg:addChild(divider)
 
-    local consoleLabel = ax.Label:createWithSystemFont("Ready.", "Arial", 18)
+    local consoleLabel = ax.Label:createWithSystemFont("Ready.", uiFont, 18)
     consoleLabel:setAnchorPoint(ax.p(0, 1))
     consoleLabel:setPosition(padding, consoleHeight - padding)
-    consoleLabel:setDimensions(winSize.width - (padding * 2), consoleHeight - (padding * 2))
+    consoleLabel:setDimensions(editorWidth, consoleHeight - (padding * 2))
     consoleLabel:setTextColor(ax.c4b(150, 220, 150, 255))
     consoleBg:addChild(consoleLabel)
 
@@ -73,16 +104,15 @@ local function main()
         else
             consoleLabel:setTextColor(ax.c4b(150, 220, 150, 255))
         end
-        consoleLabel:setString(text)
+        consoleLabel:setString(tostring(text))
     end
 
     local function getCurrentPath()
         local name = fileNameInput:getString()
-        if name == "" then name = "untitled.txt" end
+        if not name or name == "" then name = "untitled.txt" end
         return baseDir .. name, name
     end
 
-    -- Load starter file on launch if it exists
     local startPath = baseDir .. "main.lua"
     if fileUtils:isFileExist(startPath) then
         editor:setString(fileUtils:getStringFromFile(startPath))
@@ -91,35 +121,35 @@ local function main()
     end
 
     -- =========================================================================
-    -- 5. FILE PICKER OVERLAY (Lists existing files to open & edit)
+    -- 5. FILE PICKER OVERLAY
     -- =========================================================================
-    local pickerLayer = ax.LayerColor:create(ax.c4b(22, 22, 28, 245))
+    local pickerLayer = ax.LayerColor:create(ax.c4b(22, 22, 28, 245), visSize.width, visSize.height)
+    pickerLayer:setPosition(origin.x, origin.y)
     pickerLayer:setVisible(false)
     scene:addChild(pickerLayer, 10)
 
-    local pickerTitle = ax.Label:createWithSystemFont("Select a file to edit:", "Arial", 26)
+    local pickerTitle = ax.Label:createWithSystemFont("Select a file to edit:", uiFont, 24)
     pickerTitle:setAnchorPoint(ax.p(0, 0.5))
-    pickerTitle:setPosition(padding, winSize.height - 45)
+    pickerTitle:setPosition(padding, visSize.height - 45)
     pickerLayer:addChild(pickerTitle)
 
     local closeBtn = axui.Button:create()
     closeBtn:setTitleText("CLOSE")
     closeBtn:setTitleFontSize(22)
     closeBtn:setTitleColor(ax.c4b(255, 120, 120, 255))
-    closeBtn:setPosition(winSize.width - 60, winSize.height - 45)
+    closeBtn:setPosition(visSize.width - 60, visSize.height - 45)
     closeBtn:addClickEventListener(function()
         pickerLayer:setVisible(false)
     end)
     pickerLayer:addChild(closeBtn)
 
     local listView = axui.ListView:create()
-    listView:setContentSize(ax.size(winSize.width - (padding * 2), winSize.height - 110))
+    listView:setContentSize(ax.size(editorWidth, math.max(100, visSize.height - 110)))
     listView:setPosition(padding, padding)
     pickerLayer:addChild(listView)
 
     local function openFilePicker()
         listView:removeAllItems()
-
         local files = fileUtils:listFiles(baseDir) or {}
         local foundAny = false
 
@@ -160,7 +190,7 @@ local function main()
     openBtn:setTitleText("OPEN")
     openBtn:setTitleFontSize(20)
     openBtn:setTitleColor(ax.c4b(255, 210, 100, 255))
-    openBtn:setPosition(winSize.width - 210, headerHeight / 2)
+    openBtn:setPosition(visSize.width - 210, headerHeight / 2)
     openBtn:addClickEventListener(openFilePicker)
     header:addChild(openBtn)
 
@@ -168,7 +198,7 @@ local function main()
     saveBtn:setTitleText("SAVE")
     saveBtn:setTitleFontSize(20)
     saveBtn:setTitleColor(ax.c4b(100, 200, 255, 255))
-    saveBtn:setPosition(winSize.width - 130, headerHeight / 2)
+    saveBtn:setPosition(visSize.width - 130, headerHeight / 2)
     saveBtn:addClickEventListener(function()
         local fullPath, name = getCurrentPath()
         local ok = fileUtils:writeStringToFile(editor:getString(), fullPath)
@@ -184,7 +214,7 @@ local function main()
     runBtn:setTitleText("RUN")
     runBtn:setTitleFontSize(20)
     runBtn:setTitleColor(ax.c4b(100, 230, 100, 255))
-    runBtn:setPosition(winSize.width - 55, headerHeight / 2)
+    runBtn:setPosition(visSize.width - 55, headerHeight / 2)
     runBtn:addClickEventListener(function()
         local _, name = getCurrentPath()
         if not name:lower():match("%.lua$") then
@@ -225,9 +255,15 @@ local function main()
     -- =========================================================================
     -- 7. LAUNCH SCENE
     -- =========================================================================
-    director:runWithScene(scene)
+    if director:getRunningScene() then
+        director:replaceScene(scene)
+    else
+        director:runWithScene(scene)
+    end
 end
 
 xpcall(main, function(err)
-    print("LUA ERROR: " .. tostring(err))
+    local msg = "LUA ERROR:\n" .. tostring(err) .. "\n\n" .. debug.traceback()
+    print(msg)
+    pcall(showErrorScreen, msg)
 end)
